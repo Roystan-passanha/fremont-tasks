@@ -1,0 +1,12 @@
+{
+  "name": "fremont-tasks",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Job and task tracking for vessel service work, with step-by-step hand-offs and real logins through Firebase.",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "start": "python3 -m http.server 8000"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,44 @@
+rules_version = '2';
+
+// Security rules for Fremont Tasks. Paste these into
+// Firebase console > Firestore Database > Rules, then press Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function myDoc() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function me() { return get(myDoc()).data; }
+    function active() { return signedIn() && exists(myDoc()) && me().status == 'active'; }
+    function admin() { return active() && me().role == 'admin'; }
+    function manager() { return active() && (me().role == 'admin' || me().role == 'pm'); }
+
+    // People. New sign-ups can only create themselves as pending.
+    // Only the admin can approve, change roles or switch people off.
+    match /users/{uid} {
+      allow read: if active() || (signedIn() && request.auth.uid == uid);
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.role == 'pending'
+        && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'status', 'createdAt']);
+      allow update, delete: if admin();
+    }
+
+    // Projects. Approved people can read and update them (status updates,
+    // sub-tasks, date requests). Only PMs and the admin can create or delete,
+    // and only they can change the job number, PM or creator.
+    match /projects/{pid} {
+      allow read: if active();
+      allow create, delete: if manager();
+      allow update: if manager() || (active()
+        && request.resource.data.number == resource.data.number
+        && request.resource.data.pmId == resource.data.pmId
+        && request.resource.data.createdBy == resource.data.createdBy);
+    }
+
+    // Job number counter.
+    match /meta/{doc} {
+      allow read: if active();
+      allow write: if manager();
+    }
+  }
+}
